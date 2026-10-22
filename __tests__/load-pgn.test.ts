@@ -720,3 +720,48 @@ test('loadPgn - throws Error (invalid FEN in header)', () => {
   // the permissive parser shouldn'taccept it either
   expect(() => chess.loadPgn(pgn)).toThrowError()
 })
+
+test('loadPgn - works - consecutive comments after a move', () => {
+  // chess.js Issue #588 - Lichess exports eval and clock as two adjacent comments
+  const chess = new ChessPGN()
+  chess.loadPgn(
+    `[White "A"]
+[Black "B"]
+[Result "*"]
+
+1. e4 { [%eval 0.18] } { [%clk 0:30:00] } 1... e5 { [%eval 0.2] } { [%clk 0:29:58] } *`,
+  )
+
+  expect(chess.history()).toEqual(['e4', 'e5'])
+  expect(chess.getComments()).toEqual([
+    {
+      fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
+      comment: '[%eval 0.18] [%clk 0:30:00]',
+    },
+    {
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      comment: '[%eval 0.2] [%clk 0:29:58]',
+    },
+  ])
+})
+
+test('loadPgn - works - consecutive comments before first move', () => {
+  const chess = new ChessPGN()
+  chess.loadPgn('{ first } { second } 1. e4 e5 *')
+
+  expect(chess.history()).toEqual(['e4', 'e5'])
+})
+
+test('loadPgn - works - consecutive comments after result', () => {
+  const chess = new ChessPGN()
+  chess.loadPgn('1. e4 e5 1-0 { first } { second }')
+
+  expect(chess.history()).toEqual(['e4', 'e5'])
+})
+
+test('loadPgn - works - single comment is unchanged', () => {
+  const chess = new ChessPGN()
+  chess.loadPgn('1. e4 { keep spacing } e5 *')
+
+  expect(chess.getComments()[0].comment).toEqual(' keep spacing ')
+})
