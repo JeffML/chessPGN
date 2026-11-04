@@ -1713,6 +1713,24 @@ export class Game implements IChessGame {
 
     this._epSquare = tokens[3] === '-' ? EMPTY : Ox88[tokens[3] as Square]
     this._fenEpSquare = this._epSquare
+
+    // Discard an ep square no double pawn step could have produced (chess.js #591)
+    if (this._epSquare !== EMPTY) {
+      const us = this._turn
+      const dir = us === WHITE ? 16 : -16
+      const pushed = this._board[this._epSquare + dir]
+      if (
+        rank(this._epSquare) !== (us === WHITE ? 2 : 5) ||
+        this._board[this._epSquare] != null ||
+        this._board[this._epSquare - dir] != null ||
+        pushed?.type !== PAWN ||
+        pushed.color !== swapColor(us)
+      ) {
+        this._epSquare = EMPTY
+        this._fenEpSquare = EMPTY
+      }
+    }
+
     this._halfMoves = parseInt(tokens[4], 10)
     this._moveNumber = parseInt(tokens[5], 10)
 
