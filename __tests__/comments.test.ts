@@ -103,6 +103,16 @@ describe('Chess getComments - First Approach (Suffix-Only Handling)', () => {
 })
 
 describe('Manipulate Comments', () => {
+  it('prunes suffix annotations for undone positions', () => {
+    const chess = new ChessPGN()
+    chess.move('e4')
+    chess.setSuffixAnnotation('!!')
+
+    chess.undo()
+
+    expect(chess.getComments()).toEqual([])
+  })
+
   it('no comments', () => {
     const chess = new ChessPGN()
     expect(chess.getComment()).toBeUndefined()

@@ -10,6 +10,7 @@ import { Game } from './Game'
 import { Move } from './Move'
 import { createPrettyMove } from './moveUtils'
 import { parse } from './pgn'
+import { clearNags, setNags } from './nags'
 import {
   QUEEN,
   KING,
@@ -460,6 +461,7 @@ export class ChessPGN implements IChessGame {
      */
     this._game._comments = {}
     this._game._suffixes = {}
+    clearNags(this._game)
   }
 
   fen({
@@ -974,6 +976,9 @@ export class ChessPGN implements IChessGame {
 
           if (suffixAnnotation) {
             this._game.setSuffixAnnotation(suffixAnnotation as Suffix)
+          }
+          if (node.nags.length > 0) {
+            setNags(this._game, this.fen(), node.nags)
           }
         }
       }

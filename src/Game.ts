@@ -43,6 +43,7 @@ import {
   Suffix,
 } from './types'
 import type { Node } from './node'
+import { clearNags, getNags, setNags } from './nags'
 import { Move } from './Move'
 import { createPrettyMove } from './moveUtils'
 import { renderHeaders } from './pgnRenderer'
@@ -223,6 +224,9 @@ export class Game implements IChessGame {
 
         if (suffixAnnotation) {
           this._suffixes[this.fen()] = suffixAnnotation as Suffix
+        }
+        if (node.nags.length > 0) {
+          setNags(this, this.fen(), node.nags)
         }
       }
 
@@ -1768,6 +1772,7 @@ export class Game implements IChessGame {
     if (!preserveHeaders) {
       this._comments = {}
       this._suffixes = {}
+      clearNags(this)
     }
   }
 
@@ -1805,6 +1810,7 @@ export class Game implements IChessGame {
     if (!preserveHeaders) {
       this._comments = {}
       this._suffixes = {}
+      clearNags(this)
     }
   }
 
@@ -1818,10 +1824,14 @@ export class Game implements IChessGame {
   _pruneComments() {
     const reversedHistory: (InternalMove | null)[] = []
     const currentComments: Record<string, string> = {}
+    const currentSuffixes: Record<string, Suffix> = {}
 
-    const copyComment = (fen: string) => {
+    const copyAnnotations = (fen: string) => {
       if (fen in this._comments) {
         currentComments[fen] = this._comments[fen]
+      }
+      if (fen in this._suffixes) {
+        currentSuffixes[fen] = this._suffixes[fen]
       }
     }
 
@@ -1829,16 +1839,17 @@ export class Game implements IChessGame {
       reversedHistory.push(this._undoMove())
     }
 
-    copyComment(this.fen())
+    copyAnnotations(this.fen())
 
     while (true) {
       const move = reversedHistory.pop()
       if (!move) break
       this._makeMove(move)
-      copyComment(this.fen())
+      copyAnnotations(this.fen())
     }
 
     this._comments = currentComments
+    this._suffixes = currentSuffixes
   }
 
   getComment(fen?: string): string | undefined {
@@ -2174,6 +2185,11 @@ export class Game implements IChessGame {
       moveString =
         moveString + ' ' + this._moveToSan(move, this._moves({ legal: true }))
       this._makeMove(move)
+      const moveFen = this.fen()
+      moveString += this._suffixes[moveFen] ?? ''
+      for (const nag of getNags(this, moveFen)) {
+        moveString += ` $${nag}`
+      }
 
       if (move.color === 'b') {
         moveNumber++
