@@ -543,6 +543,45 @@ console.log(chessFen === gameFen) // true</code></pre>
           </p>
         </section>
 
+        <section id="search-api">
+          <h2>Lightweight Game-Tree Search</h2>
+          <p>
+            Use <code>searchMoves()</code>, <code>makeSearchMove()</code>, and
+            <code>undoSearchMove()</code> for game-tree traversal that does not
+            need formatted SAN or FEN strings. Search moves are bound to the
+            exact <code>ChessPGN</code> or <code>Game</code> instance and
+            position that generated them.
+          </p>
+          <pre><code>import { ChessPGN } from '@chess-pgn/chess-pgn'
+
+const chess = new ChessPGN()
+
+function perft(depth: number): number {
+  const moves = chess.searchMoves()
+  if (depth === 1) {
+    return moves.length
+  }
+
+  let nodes = 0
+  for (const move of moves) {
+    chess.makeSearchMove(move)
+    nodes += perft(depth - 1)
+    chess.undoSearchMove()
+  }
+  return nodes
+}
+
+console.log(perft(3)) // 8902
+console.log(chess.halfMoves()) // 0</code></pre>
+          <p>
+            A <code>SearchMove</code> exposes <code>color</code>,
+            <code>from</code>, <code>to</code>, <code>piece</code>,
+            <code>captured</code>, <code>promotion</code>, and the descriptor
+            methods for capture, promotion, en passant, castling, and pawn
+            double moves. Normal mutations invalidate search tokens.
+          </p>
+        </section>
+
         <section id="move-class">
           <h2>Move Class</h2>
           <p>

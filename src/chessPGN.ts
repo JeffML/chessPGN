@@ -19,6 +19,7 @@ import {
   Square,
   Piece,
   InternalMove,
+  SearchMove,
   BITS,
   rank,
   file,
@@ -43,6 +44,7 @@ export {
   Square,
   Piece,
   InternalMove,
+  SearchMove,
   FLAGS,
   BITS,
 } from './types'
@@ -524,6 +526,7 @@ export class ChessPGN implements IChessGame {
       this._updateCastlingRights()
       this._updateEnPassantSquare()
       this._updateSetup(this.fen())
+      this._game._invalidateSearch()
       return true
     }
     return false
@@ -587,6 +590,7 @@ export class ChessPGN implements IChessGame {
     this._updateCastlingRights()
     this._updateEnPassantSquare()
     this._updateSetup(this.fen())
+    this._game._invalidateSearch()
 
     return piece
   }
@@ -660,6 +664,13 @@ export class ChessPGN implements IChessGame {
 
   isDrawByFiftyMoves(): boolean {
     return this._game.isDrawByFiftyMoves()
+  }
+
+  /**
+   * Return the half-move clock since the last pawn move or capture.
+   */
+  halfMoves(): number {
+    return this._game.halfMoves()
   }
 
   isDraw(): boolean {
@@ -783,6 +794,30 @@ export class ChessPGN implements IChessGame {
     return legalMoves
   }
 
+  /**
+   * Generate lightweight legal move tokens for game-tree search.
+   */
+  searchMoves({
+    square = undefined,
+    piece = undefined,
+  }: { square?: Square; piece?: PieceSymbol } = {}): SearchMove[] {
+    return this._game.searchMoves({ square, piece })
+  }
+
+  /**
+   * Apply a SearchMove from the current position.
+   */
+  makeSearchMove(move: SearchMove): void {
+    this._game.makeSearchMove(move)
+  }
+
+  /**
+   * Undo the most recent move applied with makeSearchMove().
+   */
+  undoSearchMove(): SearchMove | null {
+    return this._game.undoSearchMove()
+  }
+
   move(
     move: string | { from: string; to: string; promotion?: string } | null,
     { strict = false }: { strict?: boolean } = {},
@@ -845,6 +880,7 @@ export class ChessPGN implements IChessGame {
 
     this._makeMove(moveObj)
     this._incPositionCount()
+    this._game._invalidateSearch()
     return prettyMove
   }
 
@@ -866,6 +902,7 @@ export class ChessPGN implements IChessGame {
     if (move) {
       const prettyMove = this._createMove(move)
       this._decPositionCount(hash)
+      this._game._invalidateSearch()
       return prettyMove
     }
     return null
@@ -1190,6 +1227,7 @@ export class ChessPGN implements IChessGame {
 
     this._updateCastlingRights()
     const result = this.getCastlingRights(color)
+    this._game._invalidateSearch()
 
     return (
       (rights[KING] === undefined || rights[KING] === result[KING]) &&

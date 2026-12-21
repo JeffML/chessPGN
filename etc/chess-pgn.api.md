@@ -78,6 +78,7 @@ export class ChessPGN implements IChessGame {
     getHeaders(): Record<string, string>;
     // Warning: (ae-forgotten-export) The symbol "Suffix" needs to be exported by the entry point chessPGN.d.ts
     getSuffixAnnotation(fen?: string): Suffix | undefined;
+    halfMoves(): number;
     // (undocumented)
     hash(): string;
     // @deprecated (undocumented)
@@ -133,6 +134,7 @@ export class ChessPGN implements IChessGame {
         strict?: boolean;
         newlineChar?: string;
     }): void;
+    makeSearchMove(move: SearchMove): void;
     // (undocumented)
     move(move: string | {
         from: string;
@@ -242,6 +244,10 @@ export class ChessPGN implements IChessGame {
     removeSuffixAnnotation(fen?: string): Suffix | undefined;
     // (undocumented)
     reset(preserveHeaders?: boolean): void;
+    searchMoves(input?: {
+        square?: Square;
+        piece?: PieceSymbol;
+    }): SearchMove[];
     // (undocumented)
     setCastlingRights(color: Color, rights: Partial<Record<typeof KING | typeof QUEEN, boolean>>): boolean;
     // (undocumented)
@@ -257,6 +263,7 @@ export class ChessPGN implements IChessGame {
     turn(): Color;
     // (undocumented)
     undo(): Move | null;
+    undoSearchMove(): SearchMove | null;
 }
 
 // @public (undocumented)
@@ -420,6 +427,7 @@ export class Game implements IChessGame {
     _getPositionCount(hash: bigint): number;
     // (undocumented)
     getSuffixAnnotation(fen?: string): Suffix | undefined;
+    halfMoves(): number;
     // (undocumented)
     get _halfMoves(): number;
     set _halfMoves(v: number);
@@ -454,6 +462,8 @@ export class Game implements IChessGame {
     _incPositionCount(): void;
     // @internal
     static _inferPieceType(san: string): PieceSymbol | undefined;
+    // (undocumented)
+    _invalidateSearch(): void;
     // (undocumented)
     isAttacked(square: Square, attackedBy: Color, input?: {
         xray?: boolean;
@@ -492,6 +502,7 @@ export class Game implements IChessGame {
     }): void;
     // (undocumented)
     _makeMove(move: InternalMove): void;
+    makeSearchMove(move: SearchMove): void;
     move(move: string | {
         from: string;
         to: string;
@@ -614,6 +625,10 @@ export class Game implements IChessGame {
     // (undocumented)
     removeSuffixAnnotation(fen?: string): Suffix | undefined;
     reset(preserveHeaders?: boolean): void;
+    searchMoves(input?: {
+        square?: Square;
+        piece?: PieceSymbol;
+    }): SearchMove[];
     // (undocumented)
     _set(sq: number, piece: Piece): void;
     // (undocumented)
@@ -634,6 +649,7 @@ export class Game implements IChessGame {
     undo(): Move | null;
     // (undocumented)
     _undoMove(): InternalMove | null;
+    undoSearchMove(): SearchMove | null;
     // (undocumented)
     _updateCastlingRights(): void;
     // (undocumented)
@@ -664,6 +680,7 @@ export interface IChessGame {
     }[];
     getHeaders(): Record<string, string>;
     getSuffixAnnotation(fen?: string): Suffix | undefined;
+    halfMoves(): number;
     history(): string[];
     // (undocumented)
     history(options: {
@@ -693,6 +710,7 @@ export interface IChessGame {
         skipValidation?: boolean;
         preserveHeaders?: boolean;
     }): void;
+    makeSearchMove(move: SearchMove): void;
     move(move: string | {
         from: string;
         to: string;
@@ -716,10 +734,15 @@ export interface IChessGame {
     removeHeader(key: string): boolean;
     removeSuffixAnnotation(fen?: string): Suffix | undefined;
     reset(preserveHeaders?: boolean): void;
+    searchMoves(options?: {
+        square?: Square;
+        piece?: PieceSymbol;
+    }): SearchMove[];
     setComment(comment: string, fen?: string): void;
     setHeader(key: string, value: string): Record<string, string>;
     setSuffixAnnotation(suffix: Suffix, fen?: string): void;
     undo(): Move | null;
+    undoSearchMove(): SearchMove | null;
 }
 
 // @public
@@ -802,6 +825,34 @@ export const QUEEN = "q";
 
 // @public (undocumented)
 export const ROOK = "r";
+
+// @public
+export interface SearchMove {
+    // (undocumented)
+    readonly captured?: PieceSymbol;
+    // (undocumented)
+    readonly color: Color;
+    // (undocumented)
+    readonly from: Square;
+    // (undocumented)
+    isBigPawn(): boolean;
+    // (undocumented)
+    isCapture(): boolean;
+    // (undocumented)
+    isEnPassant(): boolean;
+    // (undocumented)
+    isKingsideCastle(): boolean;
+    // (undocumented)
+    isPromotion(): boolean;
+    // (undocumented)
+    isQueensideCastle(): boolean;
+    // (undocumented)
+    readonly piece: PieceSymbol;
+    // (undocumented)
+    readonly promotion?: PieceSymbol;
+    // (undocumented)
+    readonly to: Square;
+}
 
 // @public (undocumented)
 export const SEVEN_TAG_ROSTER: Record<string, string>;

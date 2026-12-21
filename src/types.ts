@@ -194,6 +194,28 @@ export type InternalMove = {
   flags: number
 }
 
+/**
+ * Lightweight legal move token for game-tree search.
+ *
+ * Tokens are bound to the Game or ChessPGN instance and position that
+ * generated them. Pass a token back only to the same instance and exact
+ * position state.
+ */
+export interface SearchMove {
+  readonly color: Color
+  readonly from: Square
+  readonly to: Square
+  readonly piece: PieceSymbol
+  readonly captured?: PieceSymbol
+  readonly promotion?: PieceSymbol
+  isCapture(): boolean
+  isPromotion(): boolean
+  isEnPassant(): boolean
+  isKingsideCastle(): boolean
+  isQueensideCastle(): boolean
+  isBigPawn(): boolean
+}
+
 export const FLAGS: Record<string, string> = {
   NORMAL: 'n',
   CAPTURE: 'c',

@@ -1,4 +1,11 @@
-import type { Color, Piece, PieceSymbol, Square, Suffix } from './types'
+import type {
+  Color,
+  Piece,
+  PieceSymbol,
+  SearchMove,
+  Square,
+  Suffix,
+} from './types'
 import type { Move } from './Move'
 
 /**
@@ -112,6 +119,21 @@ export interface IChessGame {
    */
   undo(): Move | null
 
+  /**
+   * Generate lightweight legal move tokens for game-tree search.
+   */
+  searchMoves(options?: { square?: Square; piece?: PieceSymbol }): SearchMove[]
+
+  /**
+   * Apply a SearchMove from the current position.
+   */
+  makeSearchMove(move: SearchMove): void
+
+  /**
+   * Undo the most recent search move.
+   */
+  undoSearchMove(): SearchMove | null
+
   // Game state queries
   /**
    * Check if the current side to move is in check
@@ -154,6 +176,11 @@ export interface IChessGame {
    * @returns true if fifty-move rule applies
    */
   isDrawByFiftyMoves(): boolean
+
+  /**
+   * Get the half-move clock since the last pawn move or capture.
+   */
+  halfMoves(): number
 
   /**
    * Check if the game is drawn (by any condition)

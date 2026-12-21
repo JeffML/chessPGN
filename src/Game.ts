@@ -26,6 +26,7 @@ import {
   BISHOP,
   KNIGHT,
   InternalMove,
+  SearchMove,
   BITS,
   PAWN_OFFSETS,
   PIECE_OFFSETS,
@@ -53,6 +54,60 @@ export const DEFAULT_POSITION =
   'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
 const SAN_NULLMOVE = '--'
+
+type SearchMoveRecord = {
+  owner: Game
+  token: number
+  internal: InternalMove
+}
+
+const SEARCH_MOVE_RECORDS = new WeakMap<SearchMove, SearchMoveRecord>()
+
+class SearchMoveToken implements SearchMove {
+  readonly color: Color
+  readonly from: Square
+  readonly to: Square
+  readonly piece: PieceSymbol
+  readonly captured?: PieceSymbol
+  readonly promotion?: PieceSymbol
+  private readonly _flags: number
+
+  constructor(owner: Game, token: number, internal: InternalMove) {
+    this.color = internal.color
+    this.from = algebraic(internal.from)
+    this.to = algebraic(internal.to)
+    this.piece = internal.piece
+    this._flags = internal.flags
+
+    if (internal.captured !== undefined) {
+      this.captured = internal.captured
+    }
+    if (internal.promotion !== undefined) {
+      this.promotion = internal.promotion
+    }
+
+    SEARCH_MOVE_RECORDS.set(this, { owner, token, internal })
+  }
+
+  isCapture(): boolean {
+    return (this._flags & BITS.CAPTURE) !== 0
+  }
+  isPromotion(): boolean {
+    return (this._flags & BITS.PROMOTION) !== 0
+  }
+  isEnPassant(): boolean {
+    return (this._flags & BITS.EP_CAPTURE) !== 0
+  }
+  isKingsideCastle(): boolean {
+    return (this._flags & BITS.KSIDE_CASTLE) !== 0
+  }
+  isQueensideCastle(): boolean {
+    return (this._flags & BITS.QSIDE_CASTLE) !== 0
+  }
+  isBigPawn(): boolean {
+    return (this._flags & BITS.BIG_PAWN) !== 0
+  }
+}
 
 /* eslint-disable @typescript-eslint/naming-convention */
 // PGN header constants
@@ -112,6 +167,18 @@ export class Game implements IChessGame {
   _comments: Record<string, string> = {}
   _suffixes: Record<string, Suffix> = {}
   _history: History[] = []
+  private _searchToken = 0
+  private _nextSearchToken = 1
+  private _searchStack: {
+    historyLength: number
+    previousToken: number
+    move: SearchMove
+  }[] = []
+
+  _invalidateSearch(): void {
+    this._searchToken = this._nextSearchToken++
+    this._searchStack.length = 0
+  }
 
   // Stage 1-3: delegate position-state fields to Position (single source of truth)
   get _board() {
@@ -1739,6 +1806,7 @@ export class Game implements IChessGame {
     this._moveNumber = parseInt(tokens[5], 10)
 
     this._hash = this._computeHash()
+    this._invalidateSearch()
     /*
      * Note: Position count is incremented by the caller (ChessPGN.load or after moves)
      * not during FEN loading, since loading is setting up a position, not making a move
@@ -1805,6 +1873,7 @@ export class Game implements IChessGame {
     // Recompute hash and clear position counts
     this._hash = this._computeHash()
     this._positionCount = new Map<bigint, number>()
+    this._invalidateSearch()
 
     // Clear per-position metadata when not preserving headers
     if (!preserveHeaders) {
@@ -2097,6 +2166,7 @@ export class Game implements IChessGame {
 
     this._makeMove(moveObj)
     this._incPositionCount() // Track position occurrence for repetition detection
+    this._invalidateSearch()
     return prettyMove
   }
 
@@ -2105,11 +2175,92 @@ export class Game implements IChessGame {
    * @returns Move object that was undone, or null if no moves to undo
    */
   undo(): Move | null {
+    const hash = this._hash
     const move = this._undoMove()
     if (move) {
+      this._decPositionCount(hash)
+      this._invalidateSearch()
       return createPrettyMove(this, move)
     }
     return null
+  }
+
+  /**
+   * Generate lightweight legal move tokens for search traversal.
+   */
+  searchMoves({
+    square = undefined,
+    piece = undefined,
+  }: { square?: Square; piece?: PieceSymbol } = {}): SearchMove[] {
+    const internalMoves = this._moves({ legal: true, square, piece })
+    const token = this._searchToken
+    return internalMoves.map(
+      (internal) => new SearchMoveToken(this, token, internal),
+    )
+  }
+
+  /**
+   * Apply a SearchMove returned by searchMoves() to the current position.
+   */
+  makeSearchMove(move: SearchMove): void {
+    const record = SEARCH_MOVE_RECORDS.get(move)
+    if (!record) {
+      throw new Error('Invalid search move')
+    }
+    if (record.owner !== this) {
+      throw new Error(
+        'Invalid search move: move belongs to a different Game instance',
+      )
+    }
+    if (record.token !== this._searchToken) {
+      throw new Error(
+        'Stale search move: position has changed since move generation',
+      )
+    }
+
+    this._searchStack.push({
+      historyLength: this._history.length,
+      previousToken: this._searchToken,
+      move,
+    })
+    this._makeMove(record.internal)
+    this._incPositionCount()
+    this._searchToken = this._nextSearchToken++
+  }
+
+  /**
+   * Undo the most recent move applied with makeSearchMove().
+   */
+  undoSearchMove(): SearchMove | null {
+    const top = this._searchStack.length - 1
+    if (top < 0) {
+      return null
+    }
+
+    const frame = this._searchStack[top]
+    if (frame.historyLength !== this._history.length - 1) {
+      this._invalidateSearch()
+      return null
+    }
+
+    this._searchStack.pop()
+    const hash = this._hash
+    const undone = this._undoMove()
+    if (!undone) {
+      this._invalidateSearch()
+      return null
+    }
+
+    this._decPositionCount(hash)
+    this._searchToken = frame.previousToken
+    return frame.move
+  }
+
+  /**
+   * Return the half-move clock since the last pawn move or capture.
+   */
+  halfMoves(): number {
+    return this._halfMoves
   }
 
   /**

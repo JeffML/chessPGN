@@ -97,6 +97,41 @@ while (!chess.isGameOver()) {
 console.log(chess.pgn())
 ```
 
+### Lightweight Game-Tree Search
+
+Use `searchMoves()`, `makeSearchMove()`, and `undoSearchMove()` for engines or
+other game-tree traversals that do not need formatted SAN or FEN strings.
+`SearchMove` tokens are position-bound and must be used on the same `ChessPGN`
+or `Game` instance that generated them.
+
+```typescript
+import { ChessPGN } from '@chess-pgn/chess-pgn'
+
+const chess = new ChessPGN()
+
+function perft(depth: number): number {
+  const moves = chess.searchMoves()
+  if (depth === 1) {
+    return moves.length
+  }
+
+  let nodes = 0
+  for (const move of moves) {
+    chess.makeSearchMove(move)
+    nodes += perft(depth - 1)
+    chess.undoSearchMove()
+  }
+  return nodes
+}
+
+console.log(perft(3)) // 8902
+console.log(chess.halfMoves()) // 0
+```
+
+Only call `makeSearchMove()` with a move generated for the exact active
+position. Normal mutating APIs invalidate search tokens; `undoSearchMove()`
+never undoes a move made with `move()` or another normal mutation.
+
 ### Load and Parse PGN
 
 ```typescript
@@ -265,6 +300,10 @@ console.log(chess.pgn())
 - `moves()` - Get all legal moves
 - `undo()` - Undo last move
 - `history()` - Get move history
+- `searchMoves(options?)` - Get lightweight, position-bound legal move tokens
+- `makeSearchMove(move)` - Apply a token returned by `searchMoves()`
+- `undoSearchMove()` - Undo the latest search move
+- `halfMoves()` - Get the half-move clock
 
 #### Game State
 

@@ -254,6 +254,46 @@ manipulation.
 
 ---
 
+## Lightweight Game-Tree Search
+
+For engines and game-tree traversal, `searchMoves()` returns lightweight
+`SearchMove` tokens without building SAN, LAN, or FEN strings at every node. Use
+`makeSearchMove()` and `undoSearchMove()` to apply and restore these tokens.
+Tokens are bound to the exact `ChessPGN` or `Game` instance and position that
+generated them.
+
+```typescript
+import { ChessPGN } from '@chess-pgn/chess-pgn'
+
+const chess = new ChessPGN()
+
+function perft(depth: number): number {
+  const moves = chess.searchMoves()
+  if (depth === 1) {
+    return moves.length
+  }
+
+  let nodes = 0
+  for (const move of moves) {
+    chess.makeSearchMove(move)
+    nodes += perft(depth - 1)
+    chess.undoSearchMove()
+  }
+  return nodes
+}
+
+console.log(perft(3)) // 8902
+console.log(chess.halfMoves()) // 0
+```
+
+`SearchMove` exposes `color`, `from`, `to`, `piece`, `captured`, `promotion`,
+and the descriptor methods `isCapture()`, `isPromotion()`, `isEnPassant()`,
+`isKingsideCastle()`, `isQueensideCastle()`, and `isBigPawn()`. Normal mutations
+invalidate search tokens and `undoSearchMove()` does not undo moves made through
+`move()` or other normal APIs.
+
+---
+
 ## Move Class
 
 The `Move` class represents a chess move with rich metadata including position
